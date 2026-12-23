@@ -1,0 +1,37 @@
+/* ============================================================================
+ * Color2EInk Companion UserCSS (Load in Stylus / browser extension)
+ * Strips visual noise, animations, shadows, and harsh borders to emulate a
+ * crisp 300PPI E-Ink book page on any website.
+ * ============================================================================ */
+
+*, *::before, *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+
+html, body {
+  background-color: #f3f1eb !important;
+  color: #161614 !important;
+  font-feature-settings: "kern" 1, "liga" 1 !important;
+  -webkit-font-smoothing: antialiased !important;
+}
+
+p, li, article, blockquote {
+  line-height: 1.72 !important;
+  font-weight: 450 !important;
+}
+
+a {
+  text-decoration: underline !important;
+  text-underline-offset: 2px !important;
+  text-decoration-thickness: 1px !important;
+}
+
+pre, code {
+  border: 1px solid #8a877d !important;
+  background-color: #eae7de !important;
+}

@@ -1,0 +1,29 @@
+{
+  "_comment": "Recommended VS Code / Cursor typography settings for extreme high-DPI E-Ink clarity (uses font weight & italic instead of neon colors).",
+  "editor.fontFamily": "'Sarasa Mono SC', 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace",
+  "editor.fontWeight": "500",
+  "editor.fontLigatures": false,
+  "editor.cursorBlinking": "solid",
+  "editor.cursorSmoothCaretAnimation": "off",
+  "editor.smoothScrolling": false,
+  "workbench.list.smoothScrolling": false,
+  "terminal.integrated.smoothScrolling": false,
+  "editor.renderLineHighlight": "gutter",
+  "editor.bracketPairColorization.enabled": false,
+  "editor.tokenColorCustomizations": {
+    "textMateRules": [
+      {
+        "scope": ["keyword", "storage.type", "storage.modifier"],
+        "settings": { "fontStyle": "bold" }
+      },
+      {
+        "scope": ["comment", "punctuation.definition.comment"],
+        "settings": { "fontStyle": "italic" }
+      },
+      {
+        "scope": ["entity.name.function", "entity.name.class"],
+        "settings": { "fontStyle": "bold underline" }
+      }
+    ]
+  }
+}

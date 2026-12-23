@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "color2eink"
+version = "1.0.0"
+description = "Dual-Engine 300PPI High-DPI E-Ink & Physical Paper Display Suite for Windows 11"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [{name = "Jessie-1939"}]
+keywords = ["e-ink", "e-paper", "carta-1300", "eye-care", "windows-11", "hlsl", "dx11", "mhc2", "shader"]
+
+[project.scripts]
+color2eink = "color2eink.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["color2eink*"]

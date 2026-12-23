@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Native build artifacts (users can rebuild via scripts/build_native.ps1 or download Releases)
+bin/*.exe
+bin/*.pdb
+bin/*.obj
+*.o
+
+# Generated local calibration profiles (regenerate via `python -m color2eink export-mhc2`)
+profiles/*.icm
+
+# IDE / OS
+.vscode/
+.idea/
+*.log
+Thumbs.db
+Desktop.ini
