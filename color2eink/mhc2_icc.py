@@ -96,14 +96,17 @@ def _smoothstep(edge0: float, edge1: float, x: float) -> float:
 
 
 def _evaluate_eink_tone(x: float, preset: EInkPreset) -> float:
-    """Evaluate 1D perceptual E-Ink tone curve mapping wire sRGB [0,1] -> [0,1]."""
+    """Evaluate highlight-preserving 1D E-Ink tone curve mapping wire sRGB [0,1] -> [0,1].
+
+    Preserves clean highlight differentiation in [0.78..1.0] so subtle light-gray
+    UI borders and input box outlines never vanish into flat white.
+    """
     t = max(0.0, min(1.0, (x - preset.black_crush) / max(preset.white_clip - preset.black_crush, 0.05)))
     t = math.pow(max(t, 1e-6), preset.gamma)
-    s_mid = 0.52
-    centered = (t - s_mid) * preset.contrast + s_mid
-    s_val = _smoothstep(0.0, 1.0, centered)
-    t = t * 0.45 + s_val * 0.55
-    t = max(0.0, min(1.0, (t - 0.5) * (0.65 + 0.35 * preset.contrast) + 0.5))
+    shadow_zone = 1.0 - _smoothstep(0.55, 0.90, t)
+    s_val = _smoothstep(0.0, 1.0, (t - 0.50) * preset.contrast + 0.50)
+    blend = 0.50 * shadow_zone + 0.12
+    t = t * (1.0 - blend) + s_val * blend
     if preset.invert:
         t = 1.0 - t
     return max(0.0, min(1.0, t))

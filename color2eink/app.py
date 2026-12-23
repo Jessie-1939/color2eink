@@ -148,9 +148,9 @@ class Color2EInkApp:
         row_eng.pack(fill="x", pady=(2, 6))
         self.engine_var = tk.StringVar(value="gpu_dx11")
         engines = [
-            ("gpu_dx11", "GPU 300PPI 物理纸感 (DX11 HLSL · 纸纹+加粗+锐化)"),
-            ("zero_latency_mag", "240Hz 零延迟原生 (Magnification · 0% GPU)"),
-            ("mhc2_icc", "Win11 硬件管道 (MHC2 .icm · 按屏零占用)"),
+            ("gpu_dx11", "真·全局混合 300PPI 物理纸感 (DX11纸纹/边框强化 + 全局防输入法漏色)"),
+            ("zero_latency_mag", "240Hz 零延迟原生全局 (Magnification · 0% GPU)"),
+            ("mhc2_icc", "Win11 单屏硬件管道 (MHC2 .icm · 按屏独立零占用)"),
         ]
         for val, text in engines:
             rb = tk.Radiobutton(
@@ -160,6 +160,18 @@ class Color2EInkApp:
                 activebackground=BG_CARD, font=("Microsoft YaHei UI", 9), anchor="w",
             )
             rb.pack(fill="x", anchor="w")
+
+        row_guard = tk.Frame(c1, bg=BG_CARD)
+        row_guard.pack(fill="x", pady=(4, 0))
+        self.global_guard_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(
+            row_guard,
+            text="全局防漏色锁（彻底覆盖输入法候选框 / 任务栏 / Alt+Tab，取消勾选可实现仅单屏水墨）",
+            variable=self.global_guard_var,
+            command=self._on_guard_change,
+            bg=BG_CARD, fg=FG_INK, selectcolor=BG_PAPER, activebackground=BG_CARD,
+            font=("Microsoft YaHei UI", 8, "bold"),
+        ).pack(side="left")
 
         row_mon = tk.Frame(c1, bg=BG_CARD)
         row_mon.pack(fill="x", pady=(4, 0))
@@ -206,6 +218,7 @@ class Color2EInkApp:
         # ---------- Card 3: Real-Time 0ms Optical Micro-Tuning ----------
         c3 = self._make_card(self.scroll_frame, "3 · 实时光学精调（DX11 GPU 共享内存 0ms 热更新）")
         sliders = [
+            ("border_enhance", "极细输入框/边框墨线强化 (UI Border Ink)", 0.0, 1.5, 0.05),
             ("ink_thickening", "300PPI 文字墨水加粗 (Stem Darkening)", 0.0, 1.0, 0.02),
             ("sharpen", "无晕影边缘微锐化 (CAS Sharpen)", 0.0, 1.2, 0.02),
             ("grain", "物理微胶囊纸纹 (Static Paper Grain)", 0.0, 0.06, 0.002),
@@ -338,6 +351,7 @@ class Color2EInkApp:
                 engine_mode=self.engine_var.get(),
                 monitor_target=self._selected_monitor_device(),
                 sync_backlight=self.sync_bl_var.get(),
+                global_color_guard=self.global_guard_var.get(),
             )
         self._refresh_status_badge()
         self._set_status(msg)
@@ -351,10 +365,26 @@ class Color2EInkApp:
                 engine_mode=mode,
                 monitor_target=self._selected_monitor_device(),
                 sync_backlight=False,
+                global_color_guard=self.global_guard_var.get(),
             )
             self._set_status(msg)
         else:
             self._set_status(f"已选择引擎：{mode}")
+
+    def _on_guard_change(self) -> None:
+        guard = bool(self.global_guard_var.get())
+        self.orch.global_color_guard = guard
+        if self.orch.active and self.orch.engine_mode == "gpu_dx11":
+            _, msg = self.orch.enable(
+                preset=self.orch.current_preset,
+                engine_mode="gpu_dx11",
+                monitor_target=self._selected_monitor_device(),
+                sync_backlight=False,
+                global_color_guard=guard,
+            )
+            self._set_status(msg)
+        else:
+            self._set_status("已开启全局防漏色锁（覆盖输入法与任务栏）" if guard else "已关闭全局防漏色锁（允许单屏独立叠加）")
 
     def _on_monitor_change(self) -> None:
         dev = self._selected_monitor_device()
@@ -380,6 +410,7 @@ class Color2EInkApp:
                 engine_mode=self.engine_var.get(),
                 monitor_target=self._selected_monitor_device(),
                 sync_backlight=self.sync_bl_var.get(),
+                global_color_guard=self.global_guard_var.get(),
             )
             self._refresh_status_badge()
             self._set_status(msg)

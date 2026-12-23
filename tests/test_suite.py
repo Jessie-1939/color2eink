@@ -61,9 +61,9 @@ def test_mhc2_icc_generation() -> None:
 
 
 def test_shared_memory_struct_size() -> None:
-    # Must match C++ `sizeof(SharedEInkState)`: 4 uint32 (16B) + 24 floats (96B) = 112 bytes
-    assert SHARED_STRUCT_SIZE == 112, f"Expected 112 bytes, got {SHARED_STRUCT_SIZE}"
-    print("[PASS] C++/Python Shared Memory struct layout (112 bytes) aligned.")
+    # Must match C++ `sizeof(SharedEInkState)`: 4 uint32 (16B) + 28 floats (112B) = 128 bytes
+    assert SHARED_STRUCT_SIZE == 128, f"Expected 128 bytes, got {SHARED_STRUCT_SIZE}"
+    print("[PASS] C++/Python Shared Memory struct layout (128 bytes) aligned.")
 
 
 def test_hardware_and_font_probes() -> None:
@@ -85,8 +85,8 @@ def test_native_dx11_overlay_smoke() -> None:
     mons = ctrl.list_dxgi_monitors()
     assert len(mons) >= 1, "DXGI monitor enumeration returned empty"
 
-    # Push Carta 1300 live state via Shared Memory & run 2-second native GPU render self-test
-    ctrl.push_state(get_preset("carta1300"), enabled=True, shutdown=False)
+    # Push Carta 1300 Hybrid Global Mode live state via Shared Memory & run 2-second native GPU render self-test
+    ctrl.push_state(get_preset("carta1300"), enabled=True, shutdown=False, hybrid_mag_active=True, hybrid_sat_mag=0.0)
     res = subprocess.run(
         [str(exe), "--monitor", "ALL", "--shader", str(shader), "--self-test", "2"],
         capture_output=True,

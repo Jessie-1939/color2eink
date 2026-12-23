@@ -32,6 +32,9 @@ flowchart LR
 ```
 
 ### 核心特性一览
+* **真·全局混合双管线（v1.1 彻底解决输入法/任务栏漏色 + 极细边框消失）**
+  * **全局防漏色守卫（`Magnification` DWM 底层）+ DX11 300PPI 空间增强层（代数逆映射）**：输入法候选框（IME）、底部任务栏、开始菜单、Alt+Tab 切换窗全部 100% 同步水墨化，彻底零漏色、零双重变暗；切换软件时自动重保顶层。
+  * **1px 极细输入框/卡片边框墨线强化算法（UI Border Ink）**：保留高光斜率（`whiteClip=1.0`）并定向探测 1px–2px 极浅灰边框（如 `#E5E7EB` 叠在 `#FFFFFF` 上）与圆角边沿，将其强化为清晰的石墨细线，同时保持纯白纸面一尘不染。
 * **Native DX11 + HLSL 物理纸感引擎 (`native/src/super_eink_overlay.cpp`)**
   * 多显卡/双屏原生支持（精准匹配每个显示器所属的 `IDXGIAdapter`，支持**单屏生效**或**双屏联动**）。
   * 使用 `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` 彻底避免自捕获黑屏与镜像死循环；100% 鼠标穿透，保留 **240Hz 硬件指针零延迟**。

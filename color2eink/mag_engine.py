@@ -38,7 +38,7 @@ def build_identity_matrix() -> List[float]:
     ]
 
 
-def build_preset_matrix(preset: EInkPreset) -> List[float]:
+def build_preset_matrix(preset: EInkPreset, sat_override: Optional[float] = None) -> List[float]:
     """Compute a 5x5 row-major MAGCOLOREFFECT matrix for the given E-Ink preset.
 
     Windows Magnification multiplies row vector [r, g, b, a, 1] by M:
@@ -55,8 +55,6 @@ def build_preset_matrix(preset: EInkPreset) -> List[float]:
 
     # Range vector from ink -> paper (or inverted for Night Ink)
     if preset.invert:
-        # When input is white (1.0), output becomes ink_rgb (dark charcoal paper);
-        # when input is black (0.0), output becomes paper_rgb (warm bone text).
         base = (pr_eff, pg_eff, pb_eff)
         span = (ir - pr_eff, ig - pg_eff, ib - pb_eff)
     else:
@@ -64,7 +62,10 @@ def build_preset_matrix(preset: EInkPreset) -> List[float]:
         span = (pr_eff - ir, pg_eff - ig, pb_eff - ib)
 
     # Color retention (0 = pure monochrome, >0 = Kaleido 3 calm color ink)
-    sat = max(0.0, min(0.45, preset.color_retention * 1.15))
+    if sat_override is not None:
+        sat = max(0.0, min(0.85, float(sat_override)))
+    else:
+        sat = max(0.0, min(0.45, preset.color_retention * 1.15))
 
     # Build 3x3 desaturation matrix S = (1-sat)*Luma + sat*Identity
     # Then scale each output channel c by span[c] and offset by base[c].
@@ -125,8 +126,8 @@ class MagnificationEngine:
         ok = bool(self._dll.MagSetFullscreenColorEffect(ctypes.byref(eff)))
         return ok
 
-    def apply_preset(self, preset: EInkPreset) -> bool:
-        ok = self.apply_matrix(build_preset_matrix(preset))
+    def apply_preset(self, preset: EInkPreset, sat_override: Optional[float] = None) -> bool:
+        ok = self.apply_matrix(build_preset_matrix(preset, sat_override=sat_override))
         if ok:
             self._active = True
         return ok

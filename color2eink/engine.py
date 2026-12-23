@@ -12,6 +12,7 @@ always restores cleanly on exit or emergency reset.
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -41,6 +42,16 @@ class Color2EInkOrchestrator:
         self.monitor_target: str = "ALL"    # 'ALL' or e.g. '\\\\.\\DISPLAY2'
         self.current_preset: EInkPreset = get_preset("carta1300")
         self.sync_backlight: bool = False
+        # True Global Hybrid Mode: pairs DWM Magnification with DX11 Spatial Overlay
+        # so IME candidate boxes, Taskbar, Start Menu & Alt+Tab NEVER leak color!
+        self.global_color_guard: bool = True
+
+    @staticmethod
+    def _compute_hybrid_sat(preset: EInkPreset) -> float:
+        if preset.color_retention <= 0.001:
+            return 0.0
+        # sqrt(target) makes Mag_pass * DX11_pass == target with gain k=1.0 (zero noise amplification!)
+        return max(0.32, min(0.55, math.sqrt(preset.color_retention)))
 
     def profiles_dir(self) -> Path:
         return project_root() / "profiles"
@@ -67,6 +78,7 @@ class Color2EInkOrchestrator:
         engine_mode: Optional[str] = None,
         monitor_target: Optional[str] = None,
         sync_backlight: Optional[bool] = None,
+        global_color_guard: Optional[bool] = None,
     ) -> Tuple[bool, str]:
         if preset is not None:
             self.current_preset = preset.copy()
@@ -76,22 +88,39 @@ class Color2EInkOrchestrator:
             self.monitor_target = monitor_target
         if sync_backlight is not None:
             self.sync_backlight = sync_backlight
+        if global_color_guard is not None:
+            self.global_color_guard = global_color_guard
 
         self.watchdog.arm()
         msg_parts: List[str] = []
 
         if self.engine_mode == "gpu_dx11":
-            # Ensure zero-latency layers do not stack on top of DX11 shader
-            if self.mag.is_active:
-                self.mag.reset()
-            ok = self.dx11.start(self.current_preset, monitor=self.monitor_target)
+            use_hybrid = bool(self.global_color_guard)
+            sat_mag = self._compute_hybrid_sat(self.current_preset) if use_hybrid else 0.0
+
+            if use_hybrid:
+                mag_ok = self.mag.apply_preset(self.current_preset, sat_override=sat_mag)
+                if not mag_ok:
+                    use_hybrid = False
+                    sat_mag = 0.0
+            else:
+                if self.mag.is_active:
+                    self.mag.reset()
+
+            ok = self.dx11.start(
+                self.current_preset,
+                monitor=self.monitor_target,
+                hybrid_mag_active=use_hybrid,
+                hybrid_sat_mag=sat_mag,
+            )
             if not ok:
                 # Automatic graceful fallback to zero-latency Magnification engine
                 self.mag.apply_preset(self.current_preset)
                 self.active = True
                 return True, "DX11 overlay unavailable; fell back to Zero-Latency Magnification engine."
             self.active = True
-            msg_parts.append(f"DX11 300PPI E-Ink active [{self.current_preset.name}] on {self.monitor_target}")
+            mode_tag = "全局混合 300PPI (含输入法/任务栏)" if use_hybrid else "单屏独立 DX11 300PPI"
+            msg_parts.append(f"{mode_tag} [{self.current_preset.name}] on {self.monitor_target}")
 
         elif self.engine_mode == "zero_latency_mag":
             if self.dx11.is_running():
@@ -134,10 +163,28 @@ class Color2EInkOrchestrator:
         if not self.active:
             return
         if self.engine_mode == "gpu_dx11":
+            use_hybrid = bool(self.global_color_guard)
+            sat_mag = self._compute_hybrid_sat(self.current_preset) if use_hybrid else 0.0
+            if use_hybrid:
+                self.mag.apply_preset(self.current_preset, sat_override=sat_mag)
+            elif self.mag.is_active:
+                self.mag.reset()
+
             if self.dx11.is_running():
-                self.dx11.push_state(self.current_preset, enabled=True, shutdown=False)
+                self.dx11.push_state(
+                    self.current_preset,
+                    enabled=True,
+                    shutdown=False,
+                    hybrid_mag_active=use_hybrid,
+                    hybrid_sat_mag=sat_mag,
+                )
             else:
-                self.dx11.start(self.current_preset, monitor=self.monitor_target)
+                self.dx11.start(
+                    self.current_preset,
+                    monitor=self.monitor_target,
+                    hybrid_mag_active=use_hybrid,
+                    hybrid_sat_mag=sat_mag,
+                )
         elif self.engine_mode == "zero_latency_mag":
             self.mag.apply_preset(self.current_preset)
 

@@ -1,8 +1,8 @@
 #version 450
 
 // ============================================================================
-// Color2EInk — RetroArch / ShaderGlass Master High-DPI E-Ink Shader (.slang)
-// Drop any presets/*.slangp directly into ShaderGlass (mausimus/ShaderGlass)!
+// Color2EInk v1.1 — RetroArch / ShaderGlass Master High-DPI E-Ink Shader (.slang)
+// Includes Hairline UI Border Ink Reinforcer + Highlight-Preserving Carta Curve!
 // ============================================================================
 
 #pragma parameter PAPER_R         "Paper White Red"            0.875 0.05 1.00 0.005
@@ -12,12 +12,13 @@
 #pragma parameter INK_G           "Charcoal Ink Green"         0.084 0.00 0.50 0.005
 #pragma parameter INK_B           "Charcoal Ink Blue"          0.088 0.00 0.50 0.005
 #pragma parameter INVERT_NIGHT    "Night Charcoal Mode (0/1)"  0.00  0.00 1.00 1.00
-#pragma parameter CONTRAST        "Carta S-Curve Contrast"     1.22  0.60 1.80 0.02
+#pragma parameter CONTRAST        "Carta Ink Contrast"         1.18  0.60 1.80 0.02
 #pragma parameter GAMMA_CURVE     "Ink Gamma Curve"            1.08  0.60 1.60 0.02
-#pragma parameter WHITE_CLIP      "Paper White Clip"           0.955 0.80 1.00 0.005
-#pragma parameter BLACK_CRUSH     "Ink Black Crush"            0.025 0.00 0.20 0.005
+#pragma parameter WHITE_CLIP      "Paper White Clip"           1.000 0.85 1.00 0.005
+#pragma parameter BLACK_CRUSH     "Ink Black Crush"            0.020 0.00 0.20 0.005
 #pragma parameter SHARPEN         "300PPI CAS Sharpen"         0.68  0.00 1.50 0.02
 #pragma parameter INK_THICK       "300PPI Text Stem Darkening" 0.52  0.00 1.00 0.02
+#pragma parameter BORDER_INK      "Hairline UI Border Ink"     0.80  0.00 1.50 0.05
 #pragma parameter CHROMA_EDGE     "Isoluminant Chroma Edge"    0.48  0.00 1.00 0.02
 #pragma parameter COLOR_RETAIN    "Kaleido 3 Color Retention"  0.00  0.00 0.40 0.01
 #pragma parameter PAPER_GRAIN     "Static Microcapsule Grain"  0.018 0.00 0.08 0.002
@@ -46,6 +47,7 @@ layout(push_constant) uniform Push
     float BLACK_CRUSH;
     float SHARPEN;
     float INK_THICK;
+    float BORDER_INK;
     float CHROMA_EDGE;
     float COLOR_RETAIN;
     float PAPER_GRAIN;
@@ -83,7 +85,7 @@ float perceptualLuma(vec3 srgb)
     float y = dot(lin, vec3(0.2126, 0.7152, 0.0722));
     float lStar = pow(max(y, 1e-6), 0.39);
     float gLuma = dot(srgb, vec3(0.2627, 0.6780, 0.0593));
-    return mix(gLuma, lStar, 0.35);
+    return mix(gLuma, lStar, 0.32);
 }
 
 float hash12(vec2 p)
@@ -144,24 +146,40 @@ void main()
     float lSW = perceptualLuma(cSW);
     float lSE = perceptualLuma(cSE);
 
-    // 1. Chromatic edge contour preservation
-    float colorDiff = max(max(length(cC - cN), length(cC - cS)), max(length(cC - cW), length(cC - cE)));
-    float lumaDiff  = max(max(abs(lC - lN), abs(lC - lS)), max(abs(lC - lW), abs(lC - lE)));
-    float isoChroma = clamp((colorDiff - lumaDiff * 1.45) * 2.2, 0.0, 1.0);
-    float lWork = lC - isoChroma * params.CHROMA_EDGE * 0.16;
-
-    // 2. Halo-free CAS adaptive sharpening
     float lMin4 = min(lC, min(min(lN, lS), min(lW, lE)));
     float lMax4 = max(lC, max(max(lN, lS), max(lW, lE)));
     float lMin8 = min(lMin4, min(min(lNW, lNE), min(lSW, lSE)));
     float lMax8 = max(lMax4, max(max(lNW, lNE), max(lSW, lSE)));
+
+    // 1. Chromatic edge contour preservation
+    float colorDiff = max(max(length(cC - cN), length(cC - cS)), max(length(cC - cW), length(cC - cE)));
+    float lumaDiff  = max(max(abs(lC - lN), abs(lC - lS)), max(abs(lC - lW), abs(lC - lE)));
+    float isoChroma = clamp((colorDiff - lumaDiff * 1.40) * 2.5, 0.0, 1.0);
+    float lWork = lC - isoChroma * params.CHROMA_EDGE * 0.18;
+
+    // 2. Hairline UI Border & Input-Box Ink Reinforcer
+    if (params.BORDER_INK > 0.001)
+    {
+        float isPaper = smoothstep(0.65, 0.84, lMax8);
+        float vH  = max(0.0, min(lN, lS) - lC);
+        float vV  = max(0.0, min(lW, lE) - lC);
+        float vD1 = max(0.0, min(lNW, lSE) - lC);
+        float vD2 = max(0.0, min(lNE, lSW) - lC);
+        float hairline  = max(max(vH, vV), max(vD1, vD2));
+        float localDrop = max(0.0, lMax4 - lC);
+        float subtleMask = 1.0 - smoothstep(0.28, 0.55, localDrop);
+        float uiEdge = max(smoothstep(0.008, 0.050, hairline), smoothstep(0.015, 0.075, localDrop) * subtleMask * 0.62) * isPaper;
+        lWork = clamp(lWork - uiEdge * params.BORDER_INK * 0.34, 0.0, 1.0);
+    }
+
+    // 3. Halo-free CAS adaptive sharpening
     float blur  = (lN + lS + lW + lE) * 0.15 + (lNW + lNE + lSW + lSE) * 0.10;
-    float sharp = lWork + (lWork - blur) * params.SHARPEN * 1.15;
+    float sharp = lWork + (lWork - blur) * params.SHARPEN * 1.10;
     float clampHi = mix(lMax4, lMax8, 0.25);
-    float clampLo = max(0.0, mix(lMin4, lMin8, 0.35) - 0.03 * params.SHARPEN);
+    float clampLo = max(0.0, mix(lMin4, lMin8, 0.35) - 0.035 * params.SHARPEN);
     lWork = clamp(sharp, clampLo, clampHi);
 
-    // 3. 300PPI ink stem darkening
+    // 4. 300PPI ink stem darkening
     if (params.INK_THICK > 0.001)
     {
         float isLightBg = smoothstep(0.42, 0.72, lMax8);
@@ -171,16 +189,16 @@ void main()
         lWork = clamp(darkPull - coreDark, 0.0, 1.0);
     }
 
-    // 4. Carta S-curve tone mapping
+    // 5. Highlight-preserving Carta tone curve
     float wClip = max(params.WHITE_CLIP, params.BLACK_CRUSH + 0.05);
     float t = clamp((lWork - params.BLACK_CRUSH) / (wClip - params.BLACK_CRUSH), 0.0, 1.0);
     t = pow(max(t, 1e-5), params.GAMMA_CURVE);
-    float sMid = 0.52;
-    t = clamp(mix(t, smoothstep(0.0, 1.0, (t - sMid) * params.CONTRAST + sMid), 0.55), 0.0, 1.0);
-    t = clamp((t - 0.5) * (0.65 + 0.35 * params.CONTRAST) + 0.5, 0.0, 1.0);
+    float shadowZone = 1.0 - smoothstep(0.55, 0.90, t);
+    float sCurve = smoothstep(0.0, 1.0, (t - 0.50) * params.CONTRAST + 0.50);
+    t = clamp(mix(t, sCurve, 0.50 * shadowZone + 0.12), 0.0, 1.0);
     if (params.INVERT_NIGHT > 0.5) t = 1.0 - t;
 
-    // 5. Optional 16-level static blue-noise dithering
+    // 6. Optional 16-level static blue-noise dithering
     float nVal = ign(px);
     if (params.CARTA_LEVELS >= 2.0)
     {
@@ -188,12 +206,11 @@ void main()
         t = floor(clamp(t + dither, 0.0, 1.0) * (params.CARTA_LEVELS - 1.0) + 0.5) / (params.CARTA_LEVELS - 1.0);
     }
 
-    // 6. Paper & charcoal ink pigment mapping
-    vec3 paperCol = vec3(params.PAPER_R, params.PAPER_G, params.PAPER_B);
+    // 7. Paper & charcoal ink pigment mapping
+    vec3 paperCol = vec3(params.PAPER_R, params.PAPER_G * (1.0 - params.BLUE_CUT * 0.04), params.PAPER_B * (1.0 - params.BLUE_CUT * 0.22));
     vec3 inkCol   = vec3(params.INK_R, params.INK_G, params.INK_B);
     vec3 outRgb   = mix(inkCol, paperCol, t);
 
-    // 7. Kaleido 3 muted pigment retention
     if (params.COLOR_RETAIN > 0.001)
     {
         vec3 chroma = cC - vec3(lC);
@@ -204,8 +221,7 @@ void main()
         outRgb = clamp(outRgb * mix(vec3(1.0), tint, smoothstep(0.08, 0.85, t)), 0.0, 1.0);
     }
 
-    // 8. Static matte paper fiber grain & vignette
-    float paperExp = mix(0.35, 1.0, t);
+    float paperExp = mix(0.30, 1.0, t);
     outRgb += (nVal - 0.5) * 2.0 * params.PAPER_GRAIN * paperExp;
     outRgb += paperFiber(px) * params.PAPER_FIBER * paperExp;
 
@@ -213,11 +229,6 @@ void main()
     {
         vec2 cuv = (uv - 0.5) * 2.0;
         outRgb *= (1.0 - dot(cuv, cuv) * params.VIGNETTE * 0.35);
-    }
-    if (params.BLUE_CUT > 0.001)
-    {
-        outRgb.b *= (1.0 - params.BLUE_CUT * 0.28);
-        outRgb.g *= (1.0 - params.BLUE_CUT * 0.06);
     }
 
     FragColor = vec4(clamp(outRgb, 0.0, 1.0), 1.0);

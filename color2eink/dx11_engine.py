@@ -17,11 +17,11 @@ from typing import Dict, List, Optional
 
 from .presets import EInkPreset
 
-SHARED_MEM_NAME = "Local\\Color2EInkSharedParams_v1"
+SHARED_MEM_NAME = "Local\\Color2EInkSharedParams_v2"
 SHARED_MAGIC = 0x45494E4B  # 'EINK'
 # Matches `struct SharedEInkState` in native/src/super_eink_overlay.cpp
-# 4 uint32 + 24 floats = 112 bytes
-SHARED_STRUCT_FMT = "<4I24f"
+# 4 uint32 (16B) + 28 floats (112B) = 128 bytes
+SHARED_STRUCT_FMT = "<4I28f"
 SHARED_STRUCT_SIZE = struct.calcsize(SHARED_STRUCT_FMT)
 
 
@@ -85,7 +85,14 @@ class DX11OverlayController:
         except Exception:
             return []
 
-    def push_state(self, preset: EInkPreset, enabled: bool = True, shutdown: bool = False) -> None:
+    def push_state(
+        self,
+        preset: EInkPreset,
+        enabled: bool = True,
+        shutdown: bool = False,
+        hybrid_mag_active: bool = False,
+        hybrid_sat_mag: float = 0.0,
+    ) -> None:
         """Atomically publish live shader parameters to Shared Memory."""
         mm = self._ensure_mmap()
         self._seq += 1
@@ -93,7 +100,7 @@ class DX11OverlayController:
         data = struct.pack(
             SHARED_STRUCT_FMT,
             SHARED_MAGIC,
-            1,
+            2,
             self._seq,
             flags,
             preset.paper_rgb[0], preset.paper_rgb[1], preset.paper_rgb[2], 1.0 if enabled else 0.0,
@@ -101,12 +108,19 @@ class DX11OverlayController:
             preset.contrast, preset.gamma, preset.white_clip, preset.black_crush,
             preset.sharpen, preset.ink_thickening, preset.chroma_edge, preset.color_retention,
             preset.grain, preset.fiber, preset.carta_levels, preset.dither,
-            preset.vignette, preset.blue_cut, preset.target_fps, 0.0,
+            preset.vignette, preset.blue_cut, preset.target_fps, preset.border_enhance,
+            1.0 if hybrid_mag_active else 0.0, float(hybrid_sat_mag), 0.0, 0.0,
         )
         mm.seek(0)
         mm.write(data)
 
-    def start(self, preset: EInkPreset, monitor: str = "ALL") -> bool:
+    def start(
+        self,
+        preset: EInkPreset,
+        monitor: str = "ALL",
+        hybrid_mag_active: bool = False,
+        hybrid_sat_mag: float = 0.0,
+    ) -> bool:
         exe = overlay_exe_path()
         shader = hlsl_shader_path()
         if not exe.exists():
@@ -118,7 +132,13 @@ class DX11OverlayController:
         if self.is_running() and monitor.upper() != self._monitor_filter.upper():
             self.stop()
 
-        self.push_state(preset, enabled=True, shutdown=False)
+        self.push_state(
+            preset,
+            enabled=True,
+            shutdown=False,
+            hybrid_mag_active=hybrid_mag_active,
+            hybrid_sat_mag=hybrid_sat_mag,
+        )
 
         if self.is_running():
             return True

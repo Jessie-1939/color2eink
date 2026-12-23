@@ -38,6 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     p_on.add_argument("--engine", "-e", default="gpu_dx11", choices=["gpu_dx11", "zero_latency_mag", "mhc2_icc"])
     p_on.add_argument("--monitor", "-m", default="ALL", help="ALL or GDI device name e.g. \\\\.\\DISPLAY2")
     p_on.add_argument("--sync-backlight", action="store_true", help="Also lower hardware DDC/CI & WMI backlight to paper reflectance")
+    p_on.add_argument("--no-global-guard", action="store_true", help="Disable DWM global color guard (single-monitor overlay only)")
     p_on.add_argument("--fps", type=float, default=60.0, help="Target FPS for DX11 GPU shader overlay")
 
     sub.add_parser("reset", help="Emergency reset: stop overlay, reset Magnification, unbind MHC2, restore backlight")
@@ -148,6 +149,7 @@ def main(argv: list[str] | None = None) -> int:
             engine_mode=args.engine,
             monitor_target=args.monitor,
             sync_backlight=args.sync_backlight,
+            global_color_guard=not args.no_global_guard,
         )
         print(("[OK] " if ok else "[ERR] ") + msg)
         if not ok:

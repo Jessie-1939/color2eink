@@ -53,7 +53,7 @@
 struct SharedEInkState
 {
     uint32_t magic;            // 0x45494E4B ('EINK')
-    uint32_t version;          // 1
+    uint32_t version;          // 2
     uint32_t seq;              // incremented on update
     uint32_t flags;            // bit 0: enabled, bit 1: shutdown requested
 
@@ -62,7 +62,8 @@ struct SharedEInkState
     float contrast, gamma, whiteClip, blackCrush;
     float sharpen, inkThickening, chromaEdge, colorRetention;
     float grain, fiber, cartaLevels, dither;
-    float vignette, blueCut, targetFps, reserved0;
+    float vignette, blueCut, targetFps, borderEnhance;
+    float hybridMagActive, hybridSatMag, reserved0, reserved1;
 };
 #pragma pack(pop)
 
@@ -74,10 +75,11 @@ struct ShaderCB
     float dpiParams[4];
     float paperParams[4];
     float screenInfo[4];
+    float hybridParams[4];
 };
 
 static const uint32_t SHARED_MAGIC = 0x45494E4Bu;
-static const wchar_t* SHARED_MEM_NAME = L"Local\\Color2EInkSharedParams_v1";
+static const wchar_t* SHARED_MEM_NAME = L"Local\\Color2EInkSharedParams_v2";
 
 static std::atomic<bool> g_running{true};
 
@@ -159,16 +161,17 @@ static SharedEInkState MakeDefaultCarta1300()
 {
     SharedEInkState st{};
     st.magic = SHARED_MAGIC;
-    st.version = 1;
+    st.version = 2;
     st.seq = 1;
     st.flags = 1;
-    // Flagship Carta 1300 neutral matte paper
+    // Flagship Carta 1300 neutral matte paper (highlight-preserving + hairline borders)
     st.paperR = 0.875f; st.paperG = 0.872f; st.paperB = 0.848f; st.enabled = 1.0f;
     st.inkR   = 0.085f; st.inkG   = 0.088f; st.inkB   = 0.092f; st.invert  = 0.0f;
-    st.contrast = 1.18f; st.gamma = 1.08f; st.whiteClip = 0.96f; st.blackCrush = 0.02f;
-    st.sharpen = 0.62f; st.inkThickening = 0.45f; st.chromaEdge = 0.40f; st.colorRetention = 0.0f;
-    st.grain = 0.020f; st.fiber = 0.012f; st.cartaLevels = 0.0f; st.dither = 0.75f;
-    st.vignette = 0.03f; st.blueCut = 0.12f; st.targetFps = 60.0f;
+    st.contrast = 1.18f; st.gamma = 1.08f; st.whiteClip = 1.00f; st.blackCrush = 0.02f;
+    st.sharpen = 0.65f; st.inkThickening = 0.48f; st.chromaEdge = 0.45f; st.colorRetention = 0.0f;
+    st.grain = 0.018f; st.fiber = 0.010f; st.cartaLevels = 0.0f; st.dither = 0.75f;
+    st.vignette = 0.02f; st.blueCut = 0.10f; st.targetFps = 60.0f; st.borderEnhance = 0.80f;
+    st.hybridMagActive = 0.0f; st.hybridSatMag = 0.0f;
     return st;
 }
 
@@ -617,6 +620,10 @@ public:
             cb->screenInfo[1]  = static_cast<float>(target.height);
             cb->screenInfo[2]  = st.vignette;
             cb->screenInfo[3]  = st.blueCut;
+            cb->hybridParams[0] = st.borderEnhance;
+            cb->hybridParams[1] = st.hybridMagActive;
+            cb->hybridParams[2] = st.hybridSatMag;
+            cb->hybridParams[3] = 0.0f;
             ctx->Unmap(cbuffer, 0);
         }
 
@@ -810,6 +817,8 @@ int wmain(int argc, wchar_t** argv)
 
     auto startTime = std::chrono::steady_clock::now();
     uint32_t lastSeq = 0;
+    HWND lastFg = nullptr;
+    auto lastTopCheck = std::chrono::steady_clock::now();
 
     while (g_running)
     {
@@ -839,6 +848,31 @@ int wmain(int argc, wchar_t** argv)
                 localState = *sharedView;
                 lastSeq = localState.seq;
                 paramsChanged = true;
+            }
+        }
+
+        // Re-assert HWND_TOPMOST (without stealing focus) whenever user switches apps
+        // so newly activated windows NEVER slip above the DX11 paper-grain overlay!
+        auto now = std::chrono::steady_clock::now();
+        if (std::chrono::duration_cast<std::chrono::milliseconds>(now - lastTopCheck).count() >= 150)
+        {
+            lastTopCheck = now;
+            HWND fg = GetForegroundWindow();
+            if (fg != lastFg)
+            {
+                lastFg = fg;
+                bool wantVis = (localState.flags & 1u) != 0 && (localState.enabled > 0.5f);
+                if (wantVis)
+                {
+                    for (auto& ov : overlays)
+                    {
+                        if (ov->hwnd && IsWindowVisible(ov->hwnd))
+                        {
+                            SetWindowPos(ov->hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+                        }
+                    }
+                }
             }
         }
 
