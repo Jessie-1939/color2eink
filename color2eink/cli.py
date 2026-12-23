@@ -35,11 +35,11 @@ def main(argv: list[str] | None = None) -> int:
 
     p_on = sub.add_parser("on", help="Run E-Ink mode in terminal until Ctrl+C")
     p_on.add_argument("--preset", "-p", default="carta1300", choices=list(PRESETS.keys()))
-    p_on.add_argument("--engine", "-e", default="gpu_dx11", choices=["gpu_dx11", "zero_latency_mag", "mhc2_icc"])
+    p_on.add_argument("--engine", "-e", default="native_240hz", choices=["native_240hz", "mhc2_icc", "gpu_dx11"])
     p_on.add_argument("--monitor", "-m", default="ALL", help="ALL or GDI device name e.g. \\\\.\\DISPLAY2")
     p_on.add_argument("--sync-backlight", action="store_true", help="Also lower hardware DDC/CI & WMI backlight to paper reflectance")
-    p_on.add_argument("--no-global-guard", action="store_true", help="Disable DWM global color guard (single-monitor overlay only)")
-    p_on.add_argument("--fps", type=float, default=60.0, help="Target FPS for DX11 GPU shader overlay")
+    p_on.add_argument("--no-global-guard", action="store_true", help="Disable DWM global color guard (single-monitor DX11 overlay only)")
+    p_on.add_argument("--fps", type=float, default=120.0, help="Target FPS for optional DX11 GPU shader overlay")
 
     sub.add_parser("reset", help="Emergency reset: stop overlay, reset Magnification, unbind MHC2, restore backlight")
 

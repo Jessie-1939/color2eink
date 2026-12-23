@@ -27,6 +27,7 @@
 #define NOMINMAX
 
 #include <windows.h>
+#include <mmsystem.h>
 #include <shellapi.h>
 #include <d3d11.h>
 #include <dxgi1_2.h>
@@ -164,13 +165,13 @@ static SharedEInkState MakeDefaultCarta1300()
     st.version = 2;
     st.seq = 1;
     st.flags = 1;
-    // Flagship Carta 1300 neutral matte paper (highlight-preserving + hairline borders)
-    st.paperR = 0.875f; st.paperG = 0.872f; st.paperB = 0.848f; st.enabled = 1.0f;
-    st.inkR   = 0.085f; st.inkG   = 0.088f; st.inkB   = 0.092f; st.invert  = 0.0f;
-    st.contrast = 1.18f; st.gamma = 1.08f; st.whiteClip = 1.00f; st.blackCrush = 0.02f;
-    st.sharpen = 0.65f; st.inkThickening = 0.48f; st.chromaEdge = 0.45f; st.colorRetention = 0.0f;
-    st.grain = 0.018f; st.fiber = 0.010f; st.cartaLevels = 0.0f; st.dither = 0.75f;
-    st.vignette = 0.02f; st.blueCut = 0.10f; st.targetFps = 60.0f; st.borderEnhance = 0.80f;
+    // Flagship Carta 1300 crisp neutral snow-white paper (zero jaggies, 120 FPS)
+    st.paperR = 0.985f; st.paperG = 0.985f; st.paperB = 0.978f; st.enabled = 1.0f;
+    st.inkR   = 0.000f; st.inkG   = 0.000f; st.inkB   = 0.000f; st.invert  = 0.0f;
+    st.contrast = 1.00f; st.gamma = 1.40f; st.whiteClip = 1.00f; st.blackCrush = 0.00f;
+    st.sharpen = 0.00f; st.inkThickening = 0.00f; st.chromaEdge = 0.18f; st.colorRetention = 0.0f;
+    st.grain = 0.000f; st.fiber = 0.000f; st.cartaLevels = 0.0f; st.dither = 0.65f;
+    st.vignette = 0.00f; st.blueCut = 0.00f; st.targetFps = 120.0f; st.borderEnhance = 0.00f;
     st.hybridMagActive = 0.0f; st.hybridSatMag = 0.0f;
     return st;
 }
@@ -815,6 +816,10 @@ int wmain(int argc, wchar_t** argv)
         return 4;
     }
 
+    // Request 1ms Windows multimedia timer precision so Sleep() hits true 120-240 FPS
+    // instead of rounding up to 31.25ms (32 FPS stutter)!
+    timeBeginPeriod(1);
+
     auto startTime = std::chrono::steady_clock::now();
     uint32_t lastSeq = 0;
     HWND lastFg = nullptr;
@@ -890,16 +895,19 @@ int wmain(int argc, wchar_t** argv)
                 break;
         }
 
-        // Smart frame pacing (default 60 FPS keeps RTX 4060 at ~1% load and avoids DWM spin)
-        float fps = (localState.targetFps >= 15.0f && localState.targetFps <= 240.0f) ? localState.targetFps : 60.0f;
-        int targetMs = static_cast<int>(1000.0f / fps);
-        auto frameMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        // High-precision frame pacing (1ms timer resolution -> smooth 120-240 FPS!)
+        float fps = (localState.targetFps >= 30.0f && localState.targetFps <= 240.0f) ? localState.targetFps : 120.0f;
+        auto targetUs = static_cast<long long>(1000000.0f / fps);
+        auto frameUs = std::chrono::duration_cast<std::chrono::microseconds>(
             std::chrono::steady_clock::now() - frameStart).count();
-        if (frameMs < targetMs)
+        long long remainUs = targetUs - frameUs;
+        if (remainUs > 1500)
         {
-            Sleep(static_cast<DWORD>(targetMs - frameMs));
+            Sleep(static_cast<DWORD>((remainUs - 500) / 1000));
         }
     }
+
+    timeEndPeriod(1);
 
     for (auto& ov : overlays)
     {

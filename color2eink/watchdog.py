@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Optional
 
 from .ddc_backlight import BacklightController
+from .gamma_lut import HardwareGammaEngine
 from .mag_engine import MagnificationEngine
 
 SYNCHRONIZE = 0x00100000
@@ -33,11 +34,16 @@ def _sentinel_file(pid: int) -> Path:
 
 def emergency_restore_all() -> None:
     """Idempotent recovery routine safe to call from watchdog or CLI."""
-    # 1. Reset Magnification color effect
+    # 1. Reset Magnification color effect & Hardware GPU Gamma LUT
     try:
         mag = MagnificationEngine()
         mag.reset()
         mag.close()
+    except Exception:
+        pass
+    try:
+        gam = HardwareGammaEngine()
+        gam.reset()
     except Exception:
         pass
 

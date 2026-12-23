@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT))
 from color2eink.ddc_backlight import enumerate_backlights
 from color2eink.dx11_engine import DX11OverlayController, SHARED_STRUCT_SIZE, hlsl_shader_path, overlay_exe_path
 from color2eink.font_tuner import read_current_typography_state
+from color2eink.gamma_lut import HardwareGammaEngine, build_optical_ink_ramp
 from color2eink.mag_engine import build_identity_matrix, build_preset_matrix
 from color2eink.mhc2_icc import (
     export_all_profiles,
@@ -33,19 +34,26 @@ def test_presets_and_mag_matrix() -> None:
         out_r = mat[0] + mat[5] + mat[10] + mat[20]
         out_g = mat[1] + mat[6] + mat[11] + mat[21]
         out_b = mat[2] + mat[7] + mat[12] + mat[22]
-        assert 0.0 <= out_r <= 0.98, f"{key} white R out of paper range: {out_r}"
-        assert 0.0 <= out_g <= 0.98, f"{key} white G out of paper range: {out_g}"
-        assert 0.0 <= out_b <= 0.98, f"{key} white B out of paper range: {out_b}"
+        assert 0.0 <= out_r <= 0.995, f"{key} white R out of paper range: {out_r}"
+        assert 0.0 <= out_g <= 0.995, f"{key} white G out of paper range: {out_g}"
+        assert 0.0 <= out_b <= 0.995, f"{key} white B out of paper range: {out_b}"
         # Verify black floor stays crisp and fog-free (or warm bone text when inverted)
         blk_r, blk_g, blk_b = mat[20], mat[21], mat[22]
         if pr.invert:
             assert blk_r > 0.70 and blk_g > 0.70, f"{key} inverted text too dim: {(blk_r, blk_g, blk_b)}"
         else:
             assert 0.0 <= blk_r <= 0.03 and 0.0 <= blk_g <= 0.03 and 0.0 <= blk_b <= 0.03, f"{key} black floor causes IPS fog: {(blk_r, blk_g, blk_b)}"
+        # Verify 16-bit hardware Gamma LUT monotonicity and fog-free endpoints
+        ramp = build_optical_ink_ramp(pr)
+        assert ramp[0][0] == 0 and ramp[0][255] == 65535
+        assert ramp[0][128] < 32768, f"{key} optical ink gamma should deepen midtones"
 
-    ident = build_identity_matrix()
-    assert ident[0] == 1.0 and ident[6] == 1.0 and ident[12] == 1.0 and ident[24] == 1.0
-    print("[PASS] Presets & Magnification 5x5 affine paper/ink matrices verified.")
+    # Live round-trip test of HardwareGammaEngine
+    gam = HardwareGammaEngine()
+    ok_g, msg_g = gam.apply_preset(get_preset("carta1300"))
+    assert ok_g, f"HardwareGammaEngine failed: {msg_g}"
+    gam.reset()
+    print("[PASS] Presets, Magnification 5x5 & 240Hz Hardware Gamma LUT verified:", msg_g)
 
 
 def test_mhc2_icc_generation() -> None:

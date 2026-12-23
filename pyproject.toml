@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "color2eink"
-version = "1.2.0"
+version = "2.0.0"
 description = "Dual-Engine 300PPI High-DPI E-Ink & Physical Paper Display Suite for Windows 11"
 readme = "README.md"
 license = {text = "MIT"}

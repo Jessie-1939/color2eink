@@ -96,17 +96,13 @@ def _smoothstep(edge0: float, edge1: float, x: float) -> float:
 
 
 def _evaluate_eink_tone(x: float, preset: EInkPreset) -> float:
-    """Evaluate highlight-preserving 1D E-Ink tone curve mapping wire sRGB [0,1] -> [0,1].
+    """Evaluate silky smooth optical ink gamma curve (`pow(x, gamma)`).
 
-    Preserves clean highlight differentiation in [0.78..1.0] so subtle light-gray
-    UI borders and input box outlines never vanish into flat white.
+    Preserves 100% of anti-aliased glyph gradients and subtle 1px UI borders
+    while deepening print ink contrast with zero clipping or milky haze.
     """
     t = max(0.0, min(1.0, (x - preset.black_crush) / max(preset.white_clip - preset.black_crush, 0.05)))
     t = math.pow(max(t, 1e-6), preset.gamma)
-    shadow_zone = 1.0 - _smoothstep(0.55, 0.90, t)
-    s_val = _smoothstep(0.0, 1.0, (t - 0.50) * preset.contrast + 0.50)
-    blend = 0.50 * shadow_zone + 0.12
-    t = t * (1.0 - blend) + s_val * blend
     if preset.invert:
         t = 1.0 - t
     return max(0.0, min(1.0, t))

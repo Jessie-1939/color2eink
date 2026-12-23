@@ -80,16 +80,12 @@ float3 recoverNormalizedRgb(float3 sampleRgb)
 
 float perceptualLuma(float3 srgb)
 {
+    float y = dot(srgb, float3(0.2126, 0.7152, 0.0722));
     if (hybridParams.y > 0.5)
-    {
-        // Already linearized/weighted by Rec.709 inside Mag; recover clean luminance directly
-        return dot(srgb, float3(0.2126, 0.7152, 0.0722));
-    }
-    float3 lin = pow(max(srgb, 0.0), 2.2);
-    float y = dot(lin, float3(0.2126, 0.7152, 0.0722));
-    float lStar = pow(max(y, 1e-6), 0.39);
-    float gLuma = dot(srgb, float3(0.2627, 0.6780, 0.0593));
-    return lerp(gLuma, lStar, 0.32);
+        return y;
+    // Gentle Helmholtz-Kohlrausch separation keeps colored buttons/cyan focus borders distinct
+    float chroma = max(srgb.r, max(srgb.g, srgb.b)) - min(srgb.r, min(srgb.g, srgb.b));
+    return saturate(y - chroma * 0.08);
 }
 
 // ---------- Deterministic Static Paper & Microcapsule Noise (ZERO Temporal Flicker) ----------
@@ -212,15 +208,18 @@ float4 PSMain(VSOut input) : SV_TARGET
     }
 
     // ------------------------------------------------------------------------
-    // 3. Halo-Free Adaptive Micro-Sharpening (CAS-inspired)
+    // 3. Optional Halo-Free Micro-Sharpening (skipped cleanly when 0!)
     // ------------------------------------------------------------------------
-    float blur   = (lN + lS + lW + lE) * 0.15 + (lNW + lNE + lSW + lSE) * 0.10;
-    float detail = lWork - blur;
     float sharpenAmt = dpiParams.x;
-    float sharpened  = lWork + detail * sharpenAmt * 1.10;
-    float clampHi = lerp(lMax4, lMax8, 0.25);
-    float clampLo = max(0.0, lerp(lMin4, lMin8, 0.35) - 0.035 * sharpenAmt);
-    lWork = clamp(sharpened, clampLo, clampHi);
+    if (sharpenAmt > 0.001)
+    {
+        float blur   = (lN + lS + lW + lE) * 0.15 + (lNW + lNE + lSW + lSE) * 0.10;
+        float detail = lWork - blur;
+        float sharpened  = lWork + detail * sharpenAmt * 0.85;
+        float clampHi = lerp(lMax4, lMax8, 0.25);
+        float clampLo = max(0.0, lerp(lMin4, lMin8, 0.35) - 0.02 * sharpenAmt);
+        lWork = clamp(sharpened, clampLo, clampHi);
+    }
 
     // ------------------------------------------------------------------------
     // 4. 300 PPI Ink Stem Darkening (Morphological Text Thickening)
@@ -237,22 +236,22 @@ float4 PSMain(VSOut input) : SV_TARGET
     }
 
     // ------------------------------------------------------------------------
-    // 5. Highlight-Preserving Carta Tone Curve
-    // Preserves crisp slope in [0.78..1.00] so subtle UI boxes NEVER vanish,
-    // while deepening dark-to-mid ink tones for printed legibility.
+    // 5. Silky Optical Ink Gamma Curve (ZERO jaggies, crisp 1px borders!)
+    // Pure pow(t, gamma) when contrast == 1.0; only blends S-curve when user
+    // explicitly increases contrast above 1.0.
     // ------------------------------------------------------------------------
     float blackCrush = toneParams.w;
     float whiteClip  = max(toneParams.z, blackCrush + 0.05);
     float t = saturate((lWork - blackCrush) / (whiteClip - blackCrush));
-
-    // Apply ink gamma (primarily deepens text & midtones, keeps highlights clean)
     t = pow(max(t, 1e-5), toneParams.y);
 
-    // Gentle shadow-biased contrast that keeps highlight slope >= 0.88
     float contrast = toneParams.x;
-    float shadowZone = 1.0 - smoothstep(0.55, 0.90, t);
-    float sCurve = smoothstep(0.0, 1.0, (t - 0.50) * contrast + 0.50);
-    t = saturate(lerp(t, sCurve, 0.50 * shadowZone + 0.12));
+    if (abs(contrast - 1.0) > 0.005)
+    {
+        float shadowZone = 1.0 - smoothstep(0.55, 0.90, t);
+        float sCurve = smoothstep(0.0, 1.0, (t - 0.50) * contrast + 0.50);
+        t = saturate(lerp(t, sCurve, 0.45 * shadowZone));
+    }
 
     // ------------------------------------------------------------------------
     // 6. Optional Carta 16-Level Quantization + Static Blue-Noise Dithering

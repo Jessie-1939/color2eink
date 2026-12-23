@@ -29,11 +29,11 @@ DEFAULT_BINDINGS: Dict[int, Tuple[int, int, str]] = {
     101: (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("E"), "toggle"),
     102: (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("G"), "toggle_gpu"),
     103: (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("1"), "preset:carta1300"),
-    104: (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("2"), "preset:kindle_warm"),
-    105: (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("3"), "preset:kaleido3"),
-    106: (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("4"), "preset:remarkable"),
-    107: (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("5"), "preset:night_ink"),
-    108: (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("6"), "preset:carta16"),
+    104: (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("2"), "preset:carta_bold"),
+    105: (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("3"), "preset:kindle_warm"),
+    106: (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("4"), "preset:kaleido3"),
+    107: (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("5"), "preset:remarkable"),
+    108: (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("6"), "preset:night_ink"),
     109: (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord("0"), "emergency_reset"),
 }
 
