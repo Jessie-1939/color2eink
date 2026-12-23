@@ -167,9 +167,9 @@ void main()
         float vD2 = max(0.0, min(lNE, lSW) - lC);
         float hairline  = max(max(vH, vV), max(vD1, vD2));
         float localDrop = max(0.0, lMax4 - lC);
-        float subtleMask = 1.0 - smoothstep(0.28, 0.55, localDrop);
-        float uiEdge = max(smoothstep(0.008, 0.050, hairline), smoothstep(0.015, 0.075, localDrop) * subtleMask * 0.62) * isPaper;
-        lWork = clamp(lWork - uiEdge * params.BORDER_INK * 0.34, 0.0, 1.0);
+        float subtleMask = 1.0 - smoothstep(0.24, 0.48, localDrop);
+        float uiEdge = max(smoothstep(0.012, 0.055, hairline), smoothstep(0.024, 0.085, localDrop) * subtleMask * 0.55) * isPaper;
+        lWork = clamp(lWork - uiEdge * params.BORDER_INK * 0.32, 0.0, 1.0);
     }
 
     // 3. Halo-free CAS adaptive sharpening

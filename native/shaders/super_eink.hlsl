@@ -199,16 +199,16 @@ float4 PSMain(VSOut input) : SV_TARGET
         float valleyD2 = max(0.0, min(lNE, lSW) - lC);
         float hairline = max(max(valleyH, valleyV), max(valleyD1, valleyD2));
 
-        // Subtle card-step edge detector (e.g. #F3F4F6 card next to #FFFFFF canvas)
+        // Subtle card-step edge detector (tightened so soft shadows stay spotless & crystal-clear!)
         float localDrop = max(0.0, lMax4 - lC);
-        float subtleMask = 1.0 - smoothstep(0.28, 0.55, localDrop);
+        float subtleMask = 1.0 - smoothstep(0.24, 0.48, localDrop);
 
-        float lineSig = smoothstep(0.008, 0.050, hairline);
-        float stepSig = smoothstep(0.015, 0.075, localDrop) * subtleMask * 0.62;
+        float lineSig = smoothstep(0.012, 0.055, hairline);
+        float stepSig = smoothstep(0.024, 0.085, localDrop) * subtleMask * 0.55;
         float uiEdge  = max(lineSig, stepSig) * isPaperZone;
 
         // Pull ultra-faint gray lines cleanly into legible graphite ink
-        lWork = saturate(lWork - uiEdge * borderAmt * 0.34);
+        lWork = saturate(lWork - uiEdge * borderAmt * 0.32);
     }
 
     // ------------------------------------------------------------------------
@@ -266,11 +266,16 @@ float4 PSMain(VSOut input) : SV_TARGET
     }
 
     // ------------------------------------------------------------------------
-    // 7. Static Matte Paper Micro-Texture & Gentle Desk-Lamp Vignette
+    // 7. Optional Static Matte Paper Micro-Texture & Gentle Vignette
+    // Skipped cleanly when grain & fiber are 0 for 100% glass-free clarity.
     // ------------------------------------------------------------------------
-    float paperExposure = lerp(0.30, 1.0, t);
-    float grainDelta = (ign - 0.5) * 2.0 * paperParams.x * paperExposure
-                     + paperFiberTexture(px) * paperParams.y * paperExposure;
+    float grainDelta = 0.0;
+    if (paperParams.x > 0.0001 || paperParams.y > 0.0001)
+    {
+        float paperExposure = lerp(0.20, 1.0, t);
+        grainDelta = (ign - 0.5) * 2.0 * paperParams.x * paperExposure
+                   + paperFiberTexture(px) * paperParams.y * paperExposure;
+    }
 
     float vigFactor = 1.0;
     if (screenInfo.z > 0.001)

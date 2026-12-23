@@ -117,6 +117,15 @@ python -m color2eink reset
 
 ---
 
+## 反作弊安全提示（Anti-Cheat Notice）
+
+> [!WARNING]
+> 在游玩使用内核级反作弊的竞技网游（如 **腾讯 ACE / 三角洲行动、Riot Vanguard、Easy Anti-Cheat、BattlEye**）之前，**请务必完全退出 `Color2EInk`（确保任务管理器中无 `super_eink_overlay.exe` 运行）**！
+> * `DX11 物理纸感叠加层` 使用了全屏透明穿透窗 + `WDA_EXCLUDEFROMCAPTURE` + `IDXGIOutputDuplication` 截屏，虽然本软件绝不读取游戏内存、不注入 DLL，但上述系统特征容易被严格的反作弊系统误判为外部覆盖层。
+> * 如需 100% 零进程、零反作弊风险的长期护眼方案，请使用本项目的 **Win11 原生 `MHC2` `.icm` 硬件色彩配置文件**（绑定后直接关闭软件即可）。
+
+---
+
 ## 致谢与灵感来源
 
 本项目融合并吸收了多个优秀开源项目的核心思想：

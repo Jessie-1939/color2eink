@@ -29,16 +29,19 @@ def test_presets_and_mag_matrix() -> None:
         pr = get_preset(key)
         mat = build_preset_matrix(pr)
         assert len(mat) == 25
-        # Verify white (1,1,1) maps into physical matte paper ceiling (never harsh 1.0 unless >1)
+        # Verify white (1,1,1) maps into clean paper ceiling (never harsh >1.0)
         out_r = mat[0] + mat[5] + mat[10] + mat[20]
         out_g = mat[1] + mat[6] + mat[11] + mat[21]
         out_b = mat[2] + mat[7] + mat[12] + mat[22]
-        assert 0.0 <= out_r <= 0.96, f"{key} white R out of paper range: {out_r}"
-        assert 0.0 <= out_g <= 0.96, f"{key} white G out of paper range: {out_g}"
-        assert 0.0 <= out_b <= 0.96, f"{key} white B out of paper range: {out_b}"
-        # Verify black (0,0,0) maps to charcoal floor (Row 4)
+        assert 0.0 <= out_r <= 0.98, f"{key} white R out of paper range: {out_r}"
+        assert 0.0 <= out_g <= 0.98, f"{key} white G out of paper range: {out_g}"
+        assert 0.0 <= out_b <= 0.98, f"{key} white B out of paper range: {out_b}"
+        # Verify black floor stays crisp and fog-free (or warm bone text when inverted)
         blk_r, blk_g, blk_b = mat[20], mat[21], mat[22]
-        assert blk_r > 0.05 and blk_g > 0.05 and blk_b > 0.05, f"{key} black floor too harsh: {(blk_r, blk_g, blk_b)}"
+        if pr.invert:
+            assert blk_r > 0.70 and blk_g > 0.70, f"{key} inverted text too dim: {(blk_r, blk_g, blk_b)}"
+        else:
+            assert 0.0 <= blk_r <= 0.03 and 0.0 <= blk_g <= 0.03 and 0.0 <= blk_b <= 0.03, f"{key} black floor causes IPS fog: {(blk_r, blk_g, blk_b)}"
 
     ident = build_identity_matrix()
     assert ident[0] == 1.0 and ident[6] == 1.0 and ident[12] == 1.0 and ident[24] == 1.0
